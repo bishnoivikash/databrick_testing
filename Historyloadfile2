@@ -1,0 +1,68 @@
+from datetime import datetime, timedelta
+
+def generate_year_week_range(start_year, start_week, end_year, end_week):
+    
+    start_date = datetime.strptime(f"{start_year}-{start_week}-1", "%Y-%W-%w")
+    end_date   = datetime.strptime(f"{end_year}-{end_week}-1", "%Y-%W-%w")
+    
+    current = start_date
+    year_weeks = set()
+    
+    while current <= end_date:
+        year, week, _ = current.isocalendar()
+        year_weeks.add((year, week))
+        current += timedelta(weeks=1)
+    
+    return sorted(year_weeks)
+
+
+[(2025, 40),
+ (2025, 41),
+ ...
+ (2026, 5)]
+
+year_weeks = generate_year_week_range(start_year, start_week,
+                                      end_year, end_week)
+
+for (y, w) in year_weeks:
+
+    print(f"Loading Year={y} Week={w}")
+    
+    df = (
+        spark.read
+             .option("basePath", source_path)
+             .parquet(source_path)
+             .filter(f"year = {y} AND weeknum = {w}")
+    )
+
+    if df.rdd.isEmpty():
+        continue
+
+    df.write.format("delta") \
+        .mode("append") \
+        .partitionBy(*partitions) \
+        .saveAsTable(table_name)
+
+rows = df.count()
+
+log_df = spark.createDataFrame(
+    [(table_name, y, w, rows)],
+    ["table", "year", "weeknum", "rows_loaded"]
+)
+
+log_df.write.format("delta").mode("append").saveAsTable("migration_audit")
+
+	•	ISO week numbering
+	•	Or how data was generated
+
+Sometimes:
+	•	%W
+	•	%U
+	•	ISO week
+
+mismatch can happe
+
+If your parquet folders use ISO week, then above logic is correct.
+
+
+
